@@ -3,11 +3,16 @@ PACKAGES := tmux zsh git wezterm kitty fish alacritty ghostty sunshine systemd
 CAPS_ESC_DIR := $(DOTFILES)/caps-esc-toggle
 CAPS_ESC_BIN := $(CAPS_ESC_DIR)/caps-esc-toggle
 CAPS_ESC_UNIT := $(CAPS_ESC_DIR)/caps-esc-toggle.service
+KWIN_CENTER_ZOOM_DIR := $(DOTFILES)/kwin-center-zoom
+KWIN_CENTER_ZOOM_BUILD := $(KWIN_CENTER_ZOOM_DIR)/build
+KWIN_EFFECTS_DIR ?= $(shell qmake6 -query QT_INSTALL_PLUGINS)/kwin/effects/plugins
+KWIN_CENTER_ZOOM_PLUGIN := $(KWIN_EFFECTS_DIR)/centerzoom.so
 BIN_DIR ?= /usr/local/bin
 UNIT_DIR ?= /etc/systemd/system
 
 .PHONY: all stow unstow restow adopt clean \
-	caps-esc-toggle-enable caps-esc-toggle-disable
+	caps-esc-toggle-enable caps-esc-toggle-disable \
+	kwin-center-zoom-build kwin-center-zoom-enable kwin-center-zoom-disable
 
 all: stow
 
@@ -53,3 +58,21 @@ caps-esc-toggle-disable:
 	-sudo systemctl disable --now caps-esc-toggle.service
 	sudo rm -f $(BIN_DIR)/caps-esc-toggle $(UNIT_DIR)/caps-esc-toggle.service
 	sudo systemctl daemon-reload
+
+kwin-center-zoom-build:
+	cmake -S $(KWIN_CENTER_ZOOM_DIR) -B $(KWIN_CENTER_ZOOM_BUILD) -G Ninja -DCMAKE_BUILD_TYPE=Release
+	cmake --build $(KWIN_CENTER_ZOOM_BUILD)
+	ctest --test-dir $(KWIN_CENTER_ZOOM_BUILD) --output-on-failure
+
+kwin-center-zoom-enable: kwin-center-zoom-build
+	sudo install -Dm755 $(KWIN_CENTER_ZOOM_BUILD)/centerzoom.so $(KWIN_CENTER_ZOOM_PLUGIN)
+	kwriteconfig6 --file kwinrc --group Plugins --key centerzoomEnabled true
+	qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure
+	-qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect centerzoom
+	test "$$(qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.isEffectLoaded centerzoom)" = "true"
+
+kwin-center-zoom-disable:
+	-kwriteconfig6 --file kwinrc --group Plugins --key centerzoomEnabled false
+	-qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect centerzoom
+	qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure
+	sudo rm -f $(KWIN_CENTER_ZOOM_PLUGIN)

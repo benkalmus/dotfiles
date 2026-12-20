@@ -1,0 +1,15 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "dotfiles"
+            }
+        ],
+        "Category": "Accessibility",
+        "Description": "Zooms the whole output around its centre with Meta+Z",
+        "EnabledByDefault": false,
+        "Id": "centerzoom",
+        "License": "MIT",
+        "Name": "Center Zoom"
+    }
+}

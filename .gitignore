@@ -2,3 +2,4 @@
 .api
 /.playwright-mcp
 /caps-esc-toggle/caps-esc-toggle
+/kwin-center-zoom/build/
