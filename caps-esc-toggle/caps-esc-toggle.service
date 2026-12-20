@@ -1,0 +1,12 @@
+[Unit]
+Description=Toggle KDE Caps Lock Escape mapping with both Shift keys
+After=local-fs.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/caps-esc-toggle -user benkalmus
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

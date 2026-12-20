@@ -1,3 +1,4 @@
 .env
 .api
 /.playwright-mcp
+/caps-esc-toggle/caps-esc-toggle
