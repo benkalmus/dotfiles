@@ -48,8 +48,9 @@ clean:
 
 caps-esc-toggle-enable:
 	cd $(CAPS_ESC_DIR) && go build -o caps-esc-toggle .
-	sudo ln -sfn $(CAPS_ESC_BIN) $(BIN_DIR)/caps-esc-toggle
-	sudo ln -sfn $(CAPS_ESC_UNIT) $(UNIT_DIR)/caps-esc-toggle.service
+	sudo rm -f $(BIN_DIR)/caps-esc-toggle $(UNIT_DIR)/caps-esc-toggle.service
+	sudo install -Dm0755 $(CAPS_ESC_BIN) $(BIN_DIR)/caps-esc-toggle
+	sudo install -Dm0644 $(CAPS_ESC_UNIT) $(UNIT_DIR)/caps-esc-toggle.service
 	sudo systemctl daemon-reload
 	sudo systemctl enable caps-esc-toggle.service
 	sudo systemctl restart caps-esc-toggle.service
