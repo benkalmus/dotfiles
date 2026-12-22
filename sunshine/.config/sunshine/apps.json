@@ -13,7 +13,7 @@
       "prep-cmd": [
         {
           "do": "kscreen-doctor output.DP-1.mode.1920x1080@60",
-          "undo": "kscreen-doctor output.DP-1.mode.3440x1440@179.98"
+          "undo": "kscreen-doctor output.DP-1.mode.3440x1440@180"
         }
       ]
     },
