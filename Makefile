@@ -12,7 +12,8 @@ UNIT_DIR ?= /etc/systemd/system
 
 .PHONY: all stow unstow restow adopt clean \
 	caps-esc-toggle-enable caps-esc-toggle-disable \
-	kwin-center-zoom-build kwin-center-zoom-enable kwin-center-zoom-disable
+	kwin-center-zoom-build kwin-center-zoom-enable kwin-center-zoom-disable \
+	sunshine-cap-hook-enable
 
 all: stow
 
@@ -77,3 +78,6 @@ kwin-center-zoom-disable:
 	-qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect centerzoom
 	qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure
 	sudo rm -f $(KWIN_CENTER_ZOOM_PLUGIN)
+
+sunshine-cap-hook-enable:
+	sudo install -Dm0644 $(DOTFILES)/pacman-hooks/sunshine-cap.hook /etc/pacman.d/hooks/sunshine-cap.hook
