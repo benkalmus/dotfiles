@@ -8,7 +8,7 @@
       "image-path": "desktop.png"
     },
     {
-      "name": "Desktop 1080p (DP-1)",
+      "name": "Desktop 1080p (Monitor)",
       "image-path": "desktop.png",
       "prep-cmd": [
         {
