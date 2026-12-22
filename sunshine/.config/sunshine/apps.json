@@ -12,8 +12,8 @@
       "image-path": "desktop.png",
       "prep-cmd": [
         {
-          "do": "kscreen-doctor output.DP-1.mode.1920x1080@60",
-          "undo": "kscreen-doctor output.DP-1.mode.3440x1440@180"
+          "do": "kscreen-doctor output.DP-1.mode.1920x1080@60 output.DP-1.scale.1",
+          "undo": "kscreen-doctor output.DP-1.mode.3440x1440@180 output.DP-1.scale.1.1"
         }
       ]
     },
