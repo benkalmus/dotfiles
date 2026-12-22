@@ -8,12 +8,12 @@
       "image-path": "desktop.png"
     },
     {
-      "name": "Low Res Desktop",
+      "name": "Desktop 1080p (DP-1)",
       "image-path": "desktop.png",
       "prep-cmd": [
         {
-          "do": "xrandr --output HDMI-1 --mode 1920x1080",
-          "undo": "xrandr --output HDMI-1 --mode 1920x1200"
+          "do": "kscreen-doctor output.DP-1.mode.1920x1080@60",
+          "undo": "kscreen-doctor output.DP-1.mode.3440x1440@179.98"
         }
       ]
     },
