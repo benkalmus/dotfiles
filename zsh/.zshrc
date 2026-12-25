@@ -173,8 +173,8 @@ source_file ()
 eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
 
 source_file "$HOME/.aliases"
-source_file "$HOME/.config/zsh/scripts/search-replace.sh"
-source_file "$HOME/.config/zsh/scripts/nvim-kill.sh"
+source_file "$HOME/.config/scripts/search-replace.sh"
+source_file "$HOME/.config/scripts/nvim-kill.sh"
 source_file "$HOME/.config/scripts/monitor.sh"
 source_file $HOME/.profile
 # To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.

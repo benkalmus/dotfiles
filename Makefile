@@ -1,5 +1,5 @@
 DOTFILES := $(shell pwd)
-PACKAGES := tmux zsh git wezterm kitty fish alacritty ghostty sunshine systemd
+PACKAGES := tmux zsh git wezterm kitty fish alacritty ghostty sunshine systemd scripts
 CAPS_ESC_DIR := $(DOTFILES)/caps-esc-toggle
 CAPS_ESC_BIN := $(CAPS_ESC_DIR)/caps-esc-toggle
 CAPS_ESC_UNIT := $(CAPS_ESC_DIR)/caps-esc-toggle.service
