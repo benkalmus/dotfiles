@@ -13,6 +13,7 @@ PC. It assumes CachyOS (systemd 262, mkinitcpio + Limine with
 ## TL;DR
 
 - Hardware watchdog loaded from **initramfs**, plus `RuntimeWatchdogSec=30s`.
+  On CachyOS, override its `blacklist sp5100_tco` (trap 9).
 - `kernel.panic = 10` and `kernel.panic_on_oops = 1` via `sysctl.d`.
 - Enable `systemd-oomd`. CachyOS already ships per-slice rules: every user slice
   gets `ManagedOOMMemoryPressure=kill` at 80 % (30 s duration).
@@ -116,6 +117,24 @@ suspend/resume, unrelated.
    was alive throughout (it started `Hostname Service` at 20:06:47). The
    watchdog fires only once the machine wedges (here at 20:06:49). It turns a
    frozen box into a reboot about 30 s (or 10 s via panic) later.
+9. **CachyOS blacklists the watchdog module.** `cachyos-settings` ships
+   `/usr/lib/modprobe.d/blacklist.conf` with `blacklist iTCO_wdt`,
+   `blacklist sp5100_tco` and `blacklist wdat_wdt`. `systemd-modules-load`
+   applies the kmod deny-list to every entry, so the initrd skips the module
+   (`systemd-modules-load[...]: Module 'sp5100_tco' is deny-listed (by kmod)`)
+   even when it is in the image and in `/etc/modules-load.d/MODULES.conf`.
+   Plain `modprobe sp5100_tco` ignores the blacklist, so a manual
+   `modprobe` + `daemon-reload` test passes while the boot still fails.
+   Fix: put a `/etc/modprobe.d/blacklist.conf` (same basename; `/etc` precedes
+   `/usr/lib` in `modprobe.d(5)`) without the `sp5100_tco` line, keep the other
+   two, and rebuild the initramfs so the `modconf` hook copies it in. The `/etc`
+   copy masks later cachyos-settings updates to that file; re-check after
+   package updates.
+10. **An unchanged `/boot` initramfs mtime is not proof of a stale build.**
+    mkinitcpio zeroes all in-image timestamps (reproducible build), so a
+    rebuild with unchanged inputs is byte-identical and `limine-entry-tool`
+    skips the copy (no `Copied:` line). Verify content with `lsinitcpio -a`
+    (`sp5100_tco [explicit]`) and `lsinitcpio -l | grep`, not the mtime.
 
 ## Setup on a new PC
 
@@ -137,6 +156,13 @@ printf '[Manager]\nRuntimeWatchdogSec=30s\n' | sudo tee /etc/systemd/system.conf
 
 sudo mkdir -p /etc/mkinitcpio.conf.d
 printf 'MODULES+=(sp5100_tco)\n' | sudo tee /etc/mkinitcpio.conf.d/20-watchdog.conf
+
+# CachyOS blacklists sp5100_tco in /usr/lib/modprobe.d/blacklist.conf (trap 9).
+# The same filename in /etc replaces it; keep the other two entries.
+sudo mkdir -p /etc/modprobe.d
+printf 'blacklist iTCO_wdt\nblacklist wdat_wdt\n' | sudo tee /etc/modprobe.d/blacklist.conf
+modprobe -b --show-depends sp5100_tco   # must print the insmod line, not nothing
+
 sudo limine-update          # mkinitcpio -P does NOT rebuild Limine entries here
 
 printf 'kernel.panic = 10\nkernel.panic_on_oops = 1\n' | sudo tee /etc/sysctl.d/99-panic.conf
@@ -236,6 +262,8 @@ no oomd kill rule above it. Otherwise leave it in `app.slice` and let the
 systemctl show -p RuntimeWatchdogUSec                      # 30s
 cat /sys/class/watchdog/watchdog0/state /sys/class/watchdog/watchdog0/timeout   # active, 30
 lsmod | grep sp5100_tco
+journalctl -b -k | grep -i sp5100                          # initialized, no error
+journalctl -b | grep -c 'deny-listed'                      # 0
 sysctl kernel.panic kernel.panic_on_oops                   # 10, 1
 systemctl is-active systemd-oomd
 oomctl | grep -c llm.slice                                 # 0 (excluded)
@@ -270,6 +298,9 @@ it does not prove the initramfs load; the post-reboot check does.
   defaults: 60 % / 30 s / 90 % swap.
 - `/usr/lib/systemd/user-generators/cachyos-oomd-generator` (per-slice kill
   defaults), `/usr/lib/systemd/system/system.slice.d/10-oomd-per-slice-defaults.conf`
+- `/usr/lib/modprobe.d/blacklist.conf` (owned by `cachyos-settings`),
+  `modprobe.d(5)` (directory precedence), and the 2026-12-25 10:37:50 journal
+  line `Module 'sp5100_tco' is deny-listed (by kmod)`
 - `man systemd.resource-control`: `MemoryHigh=` throttles, `MemoryMax=` is the
   in-unit OOM killer, both accept `%` of installed RAM; `type.d/` drop-ins have
   lower precedence than name-specific drop-ins (`man systemd.unit`).
