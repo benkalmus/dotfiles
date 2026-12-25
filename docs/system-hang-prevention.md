@@ -228,7 +228,11 @@ sudo systemctl enable --now systemd-oomd.service
 
 These three files are tracked in this dotfiles repo under
 `systemd/.config/systemd/user/`; `make stow` (or `stow -R -t ~ systemd`)
-symlinks them into `~/.config/systemd/user/`.
+symlinks them into `~/.config/systemd/user/`. On a machine that already has
+plain copies at those paths (written before the files were tracked), `stow`
+refuses the collision: run `stow --adopt -t ~ systemd` once (it moves identical
+copies into the repo and links them back), then check with `ls -l` that the
+three paths are symlinks into the repo.
 
 `~/.config/systemd/user/llama-swap.service.d/memory-guard.conf`:
 
@@ -272,8 +276,10 @@ systemctl --user restart llama-swap.service
 
 (`Slice=` cannot be changed on a running unit; the restart moves the cgroup.)
 
-With 31.25 GiB RAM: `memory.high` becomes 20,138,188,800 bytes (60 %),
-`memory.max` 28,529,102,848 (85 %). A RAM upgrade recomputes both.
+With 31.25 GiB RAM: `memory.high` becomes ~20.1 GiB (60 %) and `memory.max`
+~28.5 GiB (85 %). The exact bytes come from `MemTotal` and change slightly
+across boots (a few KiB), so compare approximately. A RAM upgrade recomputes
+both percentages automatically.
 
 The game side is already handled by PengVIn: each title runs in a user scope
 with `MemoryMax = MemTotal - run.keep_free` and `MemorySwapMax = run.swap_max`
@@ -301,8 +307,9 @@ sysctl kernel.panic kernel.panic_on_oops                   # 10, 1
 systemctl is-active systemd-oomd
 oomctl | grep -c llm.slice                                 # 0 (excluded)
 systemctl --user show llama-swap -p Slice -p MemoryHigh -p MemoryMax -p ManagedOOMMemoryPressure
-#   Slice=llm.slice, MemoryHigh=20138188800, MemoryMax=28529102848, auto
+#   Slice=llm.slice, MemoryHigh≈60% of MemTotal (~20.1 GiB), MemoryMax≈85% (~28.5 GiB), auto
 cat /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/llm.slice/llama-swap.service/memory.high
+#   ≈20.1 GiB in bytes; exact value varies by a few KiB across boots
 ```
 
 Paths assume uid 1000 (`user-1000.slice`); substitute `$(id -u)` on another
