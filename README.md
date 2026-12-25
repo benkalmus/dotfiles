@@ -96,3 +96,7 @@ ln -fs "$(ls -t tmux_resurrect_*.txt | head -1)" last
 ```
 
 Then press `prefix C-r`. Note `pane_contents.tar.gz` is overwritten by the newer failed save, so scrollback may not match the layout timestamp exactly. Layout and processes restore correctly.
+
+## System hang prevention
+
+Memory-thrash hang write-up and the watchdog / oomd / cgroup setup to repeat on a new PC: [docs/system-hang-prevention.md](docs/system-hang-prevention.md).
