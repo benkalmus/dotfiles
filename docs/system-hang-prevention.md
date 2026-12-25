@@ -10,6 +10,12 @@ This file is two things: the cautionary tale, and the steps to repeat on a new
 PC. It assumes CachyOS (systemd 262, mkinitcpio + Limine with
 `limine-mkinitcpio-hook`), but the reasoning applies to any systemd machine.
 
+> **Platform note:** this runbook was written on CachyOS with an AMD board
+> (`sp5100_tco` watchdog) and an AMD GPU. Intel boards use `iTCO_wdt` instead;
+> NVIDIA or other GPU vendors may change module names, the modprobe blacklist,
+> or the swap/zram layout. Treat the commands as a template and check each
+> section's notes (and `ls /sys/class/watchdog/`) on new hardware.
+
 ## TL;DR
 
 - Hardware watchdog loaded from **initramfs**, plus `RuntimeWatchdogSec=30s`.
@@ -109,7 +115,9 @@ suspend/resume, unrelated.
    `/etc/mkinitcpio.d/` is empty (the `limine-mkinitcpio-hook` package owns the
    flow). `/usr/local/bin/mkinitcpio` is a wrapper that warns and offers to run
    `limine-mkinitcpio`. Use `sudo limine-update` (or `sudo limine-mkinitcpio`)
-   to rebuild initramfs and refresh the Limine entries. `ENABLE_UKI=no` in
+   to rebuild initramfs and refresh the Limine entries; on GRUB or systemd-boot
+   hosts, `sudo mkinitcpio -P` (or the distro's initramfs command) is enough.
+   `ENABLE_UKI=no` in
    `/etc/limine-entry-tool.conf`, so this is plain initramfs per kernel
    (`mkinitcpio --kernel <ver> --no-cmdline --generate ...` +
    `limine-entry-tool --add-kernel`), not UKIs.
@@ -143,12 +151,16 @@ suspend/resume, unrelated.
 Check the board first:
 
 ```sh
+ls /sys/class/watchdog/ && cat /sys/class/watchdog/watchdog0/identity
 sudo modprobe sp5100_tco && ls -l /dev/watchdog* && sudo dmesg | tail -5
 ```
 
 Expected: `/dev/watchdog` and `/dev/watchdog0`, `sp5100-tco: initialized. heartbeat=60 sec`.
-AMD FCH boards (B450/B550 etc.) use `sp5100_tco`; Intel boards use another
-driver (`iTCO_wdt`). Replace the module name if needed.
+AMD FCH boards (B450/B550 etc.) use `sp5100_tco`. Intel boards use `iTCO_wdt`:
+then set `MODULES+=(iTCO_wdt)`, omit `blacklist iTCO_wdt` from the
+`/etc/modprobe.d/blacklist.conf` override below (keep the other entries), and
+verify with `modprobe -b --show-depends iTCO_wdt`. Other vendors or boards
+without a hardware watchdog fall back to the `softdog` note below.
 
 ```sh
 sudo mkdir -p /etc/systemd/system.conf.d
@@ -164,6 +176,8 @@ printf 'blacklist iTCO_wdt\nblacklist wdat_wdt\n' | sudo tee /etc/modprobe.d/bla
 modprobe -b --show-depends sp5100_tco   # must print the insmod line, not nothing
 
 sudo limine-update          # mkinitcpio -P does NOT rebuild Limine entries here
+# On GRUB or systemd-boot hosts, run `sudo mkinitcpio -P` instead (the
+# limine-update requirement is Limine-specific).
 
 printf 'kernel.panic = 10\nkernel.panic_on_oops = 1\n' | sudo tee /etc/sysctl.d/99-panic.conf
 sudo sysctl --system
@@ -175,11 +189,14 @@ Notes:
   arming (trap 1). It is harmless to leave one there, but the initramfs entry is
   what makes it work. Prefer removing the modules-load.d file to avoid
   confusion.
+- `nowatchdog` on the kernel cmdline does not block systemd from driving
+  `/dev/watchdog0`: this machine boots with `nowatchdog` and
+  `watchdog0/state=active`. It only disables the kernel's own lockup detectors
+  (NMI watchdog, softlockup).
 - If the board exposes no hardware watchdog: `softdog` (also from initramfs if
   you want it early) catches a stalled PID 1 while the kernel keeps ticking,
   but it cannot fire when the kernel panics or halts. `panic=10` plus
-  `panic_on_oops=1` still covers oopses. Note `nowatchdog` on the kernel cmdline
-  disables the kernel lockup detectors (independent of the watchdog device).
+  `panic_on_oops=1` still covers oopses.
 
 ### 2. systemd-oomd (root)
 
@@ -189,15 +206,29 @@ sudo systemctl enable --now systemd-oomd.service
 
 - CachyOS's generator already gives every user slice (and `system.slice`)
   `ManagedOOMMemoryPressure=kill` at 80 %; nothing to write for the default.
-  On a distro without that generator, configure it yourself (`oomd.conf`
-  defaults live in `/etc/systemd/oomd.conf`, or a drop-in under
-  `/etc/systemd/oomd.conf.d/`; set `ManagedOOMMemoryPressure=kill` on a slice
-  or unit to opt it in).
+  On a distro without that generator, install the `systemd-oomd` package,
+  enable the service, and opt each watched slice in with a drop-in, e.g.
+  `~/.config/systemd/user/app.slice.d/10-oomd.conf`:
+
+  ```ini
+  [Slice]
+  ManagedOOMMemoryPressure=kill
+  ManagedOOMMemoryPressureLimit=80%
+  ManagedOOMSwap=kill
+  ```
+
+  then `systemctl --user daemon-reload` (system slice equivalent:
+  `/etc/systemd/system/app.slice.d/10-oomd.conf`). `oomd.conf(5)` supplies the
+  remaining defaults (30 s pressure duration, 90 % swap limit).
 - `oomctl` lists monitored cgroups and their limits. Right after enabling, the
   user slices appear only once the user manager has reported them (a few
   seconds, or after the next login).
 
 ### 3. LLM containment (user units)
+
+These three files are tracked in this dotfiles repo under
+`systemd/.config/systemd/user/`; `make stow` (or `stow -R -t ~ systemd`)
+symlinks them into `~/.config/systemd/user/`.
 
 `~/.config/systemd/user/llama-swap.service.d/memory-guard.conf`:
 
@@ -258,6 +289,8 @@ no oomd kill rule above it. Otherwise leave it in `app.slice` and let the
 
 ## Verify after a real reboot
 
+Reboot the machine once, then run:
+
 ```sh
 systemctl show -p RuntimeWatchdogUSec                      # 30s
 cat /sys/class/watchdog/watchdog0/state /sys/class/watchdog/watchdog0/timeout   # active, 30
@@ -271,6 +304,9 @@ systemctl --user show llama-swap -p Slice -p MemoryHigh -p MemoryMax -p ManagedO
 #   Slice=llm.slice, MemoryHigh=20138188800, MemoryMax=28529102848, auto
 cat /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/llm.slice/llama-swap.service/memory.high
 ```
+
+Paths assume uid 1000 (`user-1000.slice`); substitute `$(id -u)` on another
+account.
 
 A live `systemctl daemon-reload` shows the same numbers before a reboot, but
 it does not prove the initramfs load; the post-reboot check does.

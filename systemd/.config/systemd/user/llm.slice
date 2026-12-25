@@ -1,0 +1,4 @@
+[Unit]
+Description=Local LLM slice (llama-swap)
+
+[Slice]
