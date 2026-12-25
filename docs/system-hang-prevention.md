@@ -282,8 +282,8 @@ it does not prove the initramfs load; the post-reboot check does.
 - If userspace dies while the kernel lives: `Alt+SysRq+R E I S U B` (relax
   kernel.sysrq=1 is already the default here) or the reset button.
 - Diagnose from the previous boot: `journalctl --list-boots`,
-  `journalctl -b -1 -k | grep -iE 'oom|allocation failure|page fault|watchdog'`,
-  `oomctl`.
+  `journalctl -b -1 -k | grep -iE 'oom|allocation failure|page fault|watchdog'`.
+  `oomctl` reports the current boot only and takes no boot selector.
 
 ## Where the facts come from
 
