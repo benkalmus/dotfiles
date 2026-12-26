@@ -97,6 +97,20 @@ ln -fs "$(ls -t tmux_resurrect_*.txt | head -1)" last
 
 Then press `prefix C-r`. Note `pane_contents.tar.gz` is overwritten by the newer failed save, so scrollback may not match the layout timestamp exactly. Layout and processes restore correctly.
 
+## Manual KDE terminal settings
+
+The `konsole` stow package supplies the `CPU` profile, Dracula colorscheme, and keytab. Two KDE user-config changes are not stowed because `kdeglobals` and `kglobalshortcutsrc` hold unrelated desktop settings:
+
+```sh
+# Make Konsole with the CPU profile the default terminal
+kwriteconfig6 --file kdeglobals --group General --key TerminalApplication "konsole --profile CPU --workdir ."
+kwriteconfig6 --file kdeglobals --group General --key TerminalService org.kde.konsole.desktop
+
+# Leave Shift+Left/Shift+Right for tmux; keep Ctrl+Tab/Ctrl+Shift+Tab for Konsole tabs
+kwriteconfig6 --file kglobalshortcutsrc --group konsole --key next-tab "Ctrl+Tab,Ctrl+Tab,Next Tab"
+kwriteconfig6 --file kglobalshortcutsrc --group konsole --key previous-tab "Ctrl+Shift+Tab,Ctrl+Shift+Tab,Previous Tab"
+```
+
 ## System hang prevention
 
 Memory-thrash hang write-up and the watchdog / oomd / cgroup setup to repeat on a new PC: [docs/system-hang-prevention.md](docs/system-hang-prevention.md).

@@ -1,0 +1,14 @@
+[Desktop Entry]
+DefaultProfile=CPU.profile
+
+[General]
+ConfigVersion=1
+
+[MainWindow]
+MenuBar=Enabled
+
+[Notification Messages]
+CloseAllTabs=true
+
+[UiSettings]
+ColorScheme=
